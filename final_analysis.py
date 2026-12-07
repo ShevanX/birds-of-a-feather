@@ -3,7 +3,7 @@
 #
 # Runs the whole analysis from the raw SNAP files and writes every number,
 # table and figure used in the report and slides.
-#   python final_analysis.py          (about 2-4 minutes)
+#   python final_analysis.py          (about 5-10 minutes)
 # Outputs go to results/ and figures/.
 
 import json, math, os, random, statistics
@@ -196,6 +196,31 @@ summary['z_similarity_vs_null'] = round(float((mean(friend_scores) - null_df['me
 summary['z_assortativity_vs_null'] = round(float((summary['country_assortativity'] - null_df['country_assortativity'].mean()) / null_df['country_assortativity'].std()), 1)
 print('Null model:', {k: summary[k] for k in summary if 'null' in k})
 
+# Stricter null: keep each user's degree AND keep friendships inside the same country.
+# Only same-country friendships are used, and each country's internal friendships are
+# rewired among users of that country. This asks: within a country, are real friends
+# more alike than random partners with the same number of friends?
+within_edges = [(u, v) for u, v in G.edges if country[u] == country[v]]
+within_friend_mean = mean(edge_scores(G.edge_subgraph(within_edges)))
+strict_runs = []
+for s in range(10):
+    rewired = []
+    for c in by_country:
+        H = nx.Graph([(u, v) for u, v in within_edges if country[u] == c])
+        m = H.number_of_edges()
+        if m >= 2:
+            try:
+                nx.double_edge_swap(H, nswap=10 * m, max_tries=200 * m, seed=s)
+            except nx.NetworkXAlgorithmError:
+                pass   # very small countries may run out of valid swaps; keep what was done
+        rewired.extend(H.edges)
+    strict_runs.append(mean(edge_scores(nx.Graph(rewired))))
+summary['within_country_friend_similarity'] = round(within_friend_mean, 4)
+summary['null_country_degree_similarity'] = f"{mean(strict_runs):.4f} ± {statistics.stdev(strict_runs):.4f}"
+summary['lift_vs_country_degree_null'] = round(within_friend_mean / mean(strict_runs), 3)
+summary['z_similarity_vs_country_degree_null'] = round((within_friend_mean - mean(strict_runs)) / statistics.stdev(strict_runs), 1)
+print('Country + degree null:', summary['null_country_degree_similarity'], 'lift', summary['lift_vs_country_degree_null'])
+
 # ---------- 7. Communities vs countries ----------
 comms = nx.community.louvain_communities(G, seed=SEED)
 comm_of = {x: i for i, group in enumerate(comms) for x in group}
@@ -261,14 +286,15 @@ fig.savefig('figures/fig6_lift_vs_size_density.png', dpi=200, bbox_inches='tight
 bars = [('Random strangers', mean(stranger_scores), 0, RANDOM),
         ('Rewired network\n(degree-preserving null, 10 runs)', null_df['mean_edge_similarity'].mean(), null_df['mean_edge_similarity'].std(), '#8a8a8a'),
         ('Same-country strangers', mean(same_country_scores), 0, SAME),
+        ('Rewired inside each country\n(degree + country null, 10 runs)', mean(strict_runs), statistics.stdev(strict_runs), '#555555'),
         ('Real friends', mean(friend_scores), 0, FRIENDS)]
-fig, ax = plt.subplots(figsize=(7, 3.4))
+fig, ax = plt.subplots(figsize=(7, 4))
 ax.barh([b[0] for b in bars], [b[1] for b in bars], xerr=[b[2] for b in bars], color=[b[3] for b in bars], height=0.6)
 for i, b in enumerate(bars):
     ax.text(b[1] + 0.004, i, f'{b[1]:.3f}', va='center', fontsize=9)
 ax.set_xlim(0, 0.31)
 ax.set_xlabel('Mean taste similarity (cosine)')
-ax.set_title('Real friends vs a degree-preserving null model')
+ax.set_title('Real friends vs strangers and null models')
 ax.grid(axis='y', visible=False)
 fig.savefig('figures/fig5_null_model.png', dpi=200, bbox_inches='tight')
 

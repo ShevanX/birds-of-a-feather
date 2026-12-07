@@ -24,7 +24,7 @@ Source: https://snap.stanford.edu/data/feather-lastfm-social.html
 
 ```
 pip install -r requirements.txt
-python final_analysis.py          # about 4 minutes
+python final_analysis.py          # about 5 to 10 minutes
 python cytoscape_figures.py       # optional: needs Cytoscape 3.10 open, makes Figure 2
 ```
 
@@ -35,7 +35,7 @@ python cytoscape_figures.py       # optional: needs Cytoscape 3.10 open, makes F
 3. Taste similarity (cosine of liked-artist sets) for friends vs random strangers vs same-country strangers, the lift, a one-sided Mann-Whitney U test, and a 10-seed robustness check.
 4. The same comparison inside each country with at least 30 internal friendships.
 5. Spearman correlation of per-country lift with country size and internal density.
-6. Degree-preserving null model: 10 rewirings with double edge swaps (10 swaps per edge).
+6. Degree-preserving null model: 10 rewirings with double edge swaps (10 swaps per edge). A stricter null also keeps country: same-country friendships are rewired only among users of the same country (10 runs).
 7. Louvain communities (seed 42), modularity, and NMI against country.
 
 ## Outputs
@@ -51,7 +51,7 @@ python cytoscape_figures.py       # optional: needs Cytoscape 3.10 open, makes F
 | `figures/fig2_network_country_vs_community.png` | Cytoscape layout coloured by country and by community |
 | `figures/fig3_taste_similarity.png` | similarity distributions, three pair types |
 | `figures/fig4_per_country_lift.png` | lift per country |
-| `figures/fig5_null_model.png` | real friends vs rewired network |
+| `figures/fig5_null_model.png` | real friends vs strangers and both null models |
 | `figures/fig6_lift_vs_size_density.png` | lift vs country size and density |
 
 ## Main results (seed 42)
@@ -64,6 +64,7 @@ python cytoscape_figures.py       # optional: needs Cytoscape 3.10 open, makes F
 | Lift vs same-country strangers | 1.76 (10 seeds: 1.757 ± 0.007) |
 | Lift vs random strangers | 2.15 (10 seeds: 2.168 ± 0.009) |
 | Lift vs degree-preserving null | 1.79 |
+| Lift vs degree + country null (same-country friends 0.267 vs 0.196) | 1.36 |
 | Countries with lift > 1 | 17 of 17, all p < 0.001 |
 | Lift vs size / density (Spearman) | ρ = 0.15, p = 0.57 / ρ = −0.30, p = 0.25 |
 | Louvain communities, modularity, NMI with country | 27, 0.815, 0.633 |
